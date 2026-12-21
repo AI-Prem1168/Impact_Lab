@@ -203,7 +203,7 @@ with tab1:
 
     radius = 0.65
 
-    # Initial centres touch at the collision instant
+    # Initial centres touch at t = 0
     start_a = -radius * n
     start_b = radius * n
 
@@ -241,7 +241,7 @@ with tab1:
         return go.Surface(
             x=X + center[0],
             y=Y + center[1],
-            z=Z + center[2],
+            z=Z,
 
             surfacecolor=np.ones_like(X),
 
@@ -277,12 +277,12 @@ with tab1:
 
     def arrow(center, velocity, color, name):
 
-        end = center + velocity*0.15
+        end = center + velocity * 0.15
 
         return go.Scatter3d(
             x=[center[0], end[0]],
             y=[center[1], end[1]],
-            z=[center[2], end[2]],
+            z=[0, 0],
 
             mode="lines+markers",
 
@@ -300,21 +300,34 @@ with tab1:
         )
 
     # --------------------------------------------------
-    # CALCULATE EQUAL 3D AXIS RANGES
+    # EQUAL AXIS SCALING
     # --------------------------------------------------
+
+    # All body centres are 2D (X,Y) coordinates.
+    # We calculate the X and Y ranges separately,
+    # then give Z the same numerical range.
 
     all_centers = np.vstack([
         np.vstack(frame)
         for frame in frames
     ])
 
-    lower_bounds = np.min(all_centers, axis=0) - radius
-    upper_bounds = np.max(all_centers, axis=0) + radius
+    lower_bounds = (
+        np.min(all_centers, axis=0) - radius
+    )
 
-    scene_mid = (lower_bounds + upper_bounds) / 2
+    upper_bounds = (
+        np.max(all_centers, axis=0) + radius
+    )
 
-    # Same numerical span for X, Y and Z
-    cube_size = np.max(upper_bounds - lower_bounds) + 0.6
+    scene_mid = (
+        lower_bounds + upper_bounds
+    ) / 2
+
+    cube_size = max(
+        float(np.max(upper_bounds - lower_bounds)),
+        2 * radius
+    ) + 0.6
 
     half_size = cube_size / 2
 
@@ -329,8 +342,8 @@ with tab1:
     ]
 
     z_range = [
-        float(scene_mid[2] - half_size),
-        float(scene_mid[2] + half_size)
+        -half_size,
+        half_size
     ]
 
     # --------------------------------------------------
@@ -506,7 +519,6 @@ with tab1:
             b=0
         ),
 
-        # PLAY AND PAUSE
         updatemenus=[
             dict(
                 type="buttons",
@@ -549,6 +561,7 @@ with tab1:
                                     "duration": 0,
                                     "redraw": False
                                 },
+
                                 "mode": "immediate"
                             }
                         ]
@@ -557,7 +570,6 @@ with tab1:
             )
         ],
 
-        # TIMELINE SLIDER
         sliders=[
             dict(
                 active=0,
