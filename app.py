@@ -10,7 +10,9 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- PAGE DESIGN ----------------
+# ==================================================
+# PAGE DESIGN
+# ==================================================
 
 st.markdown("""
 <style>
@@ -49,18 +51,24 @@ h1, h2, h3 {
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------- HEADER ----------------
+# ==================================================
+# HEADER
+# ==================================================
 
 st.markdown("""
 <div class="hero">
 <h1>💥 IMPACTLAB</h1>
 <h3>3D Impact Mechanics Simulation Studio</h3>
-<p>Interactive Engineering Mechanics Laboratory |
-Direct Impact • Oblique Impact • Collision Dynamics</p>
+<p>
+Interactive Engineering Mechanics Laboratory |
+Direct Impact • Oblique Impact • Collision Dynamics
+</p>
 </div>
 """, unsafe_allow_html=True)
 
-# ---------------- SIDEBAR ----------------
+# ==================================================
+# SIDEBAR CONTROLS
+# ==================================================
 
 st.sidebar.title("⚙️ Simulation Controls")
 
@@ -75,6 +83,7 @@ st.sidebar.subheader("Body A")
 m1 = st.sidebar.slider(
     "Mass A (kg)", 1.0, 50.0, 5.0, 0.5
 )
+
 u1 = st.sidebar.slider(
     "Initial Speed A (m/s)", 0.0, 20.0, 8.0, 0.5
 )
@@ -84,6 +93,7 @@ st.sidebar.subheader("Body B")
 m2 = st.sidebar.slider(
     "Mass B (kg)", 1.0, 50.0, 5.0, 0.5
 )
+
 u2 = st.sidebar.slider(
     "Initial Speed B (m/s)", 0.0, 20.0, 0.0, 0.5
 )
@@ -103,22 +113,30 @@ if impact_type == "Oblique Impact":
     st.sidebar.subheader("Direction Settings")
 
     angle1 = st.sidebar.slider(
-        "Direction of A (degrees)", -180, 180, 0
+        "Direction of A (degrees)",
+        -180, 180, 0
     )
 
     angle2 = st.sidebar.slider(
-        "Direction of B (degrees)", -180, 180, 180
+        "Direction of B (degrees)",
+        -180, 180, 180
     )
 
     normal_angle = st.sidebar.slider(
-        "Line of Centres (degrees)", -180, 180, 0
+        "Line of Centres (degrees)",
+        -180, 180, 0
     )
 
-# ---------------- PHYSICS ENGINE ----------------
+# ==================================================
+# PHYSICS ENGINE
+# ==================================================
 
 def unit(angle):
     rad = np.radians(angle)
-    return np.array([np.cos(rad), np.sin(rad)])
+    return np.array([
+        np.cos(rad),
+        np.sin(rad)
+    ])
 
 v1 = u1 * unit(angle1)
 v2 = u2 * unit(angle2)
@@ -127,7 +145,10 @@ n = unit(normal_angle)
 relative_normal = np.dot(v2 - v1, n)
 
 if relative_normal < 0:
-    impulse = -(1 + e) * relative_normal / (1/m1 + 1/m2)
+    impulse = (
+        -(1 + e) * relative_normal
+        / (1/m1 + 1/m2)
+    )
 else:
     impulse = 0.0
 
@@ -151,7 +172,9 @@ energy_after = (
 
 energy_loss = energy_before - energy_after
 
-# ---------------- NAVIGATION ----------------
+# ==================================================
+# NAVIGATION
+# ==================================================
 
 tab1, tab2, tab3, tab4 = st.tabs([
     "🌐 3D Simulation",
@@ -160,28 +183,31 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "📚 Theory"
 ])
 
-# ---------------- 3D SIMULATION ----------------
+# ==================================================
+# 3D SIMULATION
+# ==================================================
 
 with tab1:
 
     st.markdown(
         '<div class="section-title">'
-        'Interactive Collision Environment</div>',
+        'Interactive Collision Environment'
+        '</div>',
         unsafe_allow_html=True
     )
 
     st.info(
-        "The spheres represent two smooth bodies. "
-        "The collision is calculated using the line of centres."
+        "Two smooth spherical bodies collide along "
+        "their common line of centres."
     )
 
     radius = 0.65
 
-    # Sphere centres touch at the idealised collision instant
+    # Initial centres touch at the collision instant
     start_a = -radius * n
     start_b = radius * n
 
-    # More frames for smoother animation
+    # Animation timeline
     time_values = np.linspace(-0.5, 0.5, 61)
 
     frames = []
@@ -197,7 +223,10 @@ with tab1:
 
         frames.append((pos_a, pos_b))
 
-    # High-resolution sphere geometry
+    # --------------------------------------------------
+    # SPHERE GEOMETRY
+    # --------------------------------------------------
+
     phi = np.linspace(0, 2*np.pi, 48)
     theta = np.linspace(0, np.pi, 36)
 
@@ -207,34 +236,45 @@ with tab1:
     Y = radius * np.sin(PHI) * np.sin(THETA)
     Z = radius * np.cos(THETA)
 
-    # Realistic 3D sphere
     def sphere_trace(center, color, name):
 
         return go.Surface(
             x=X + center[0],
             y=Y + center[1],
-            z=Z,
+            z=Z + center[2],
+
             surfacecolor=np.ones_like(X),
-            colorscale=[[0, color], [1, color]],
+
+            colorscale=[
+                [0, color],
+                [1, color]
+            ],
+
             showscale=False,
             name=name,
             opacity=1,
+
             lighting=dict(
-                ambient=0.35,
+                ambient=0.4,
                 diffuse=0.85,
-                specular=1.0,
+                specular=0.9,
                 roughness=0.25,
-                fresnel=0.25
+                fresnel=0.2
             ),
+
             lightposition=dict(
                 x=100,
                 y=200,
                 z=150
             ),
+
             hoverinfo="skip"
         )
 
-    # Velocity arrows
+    # --------------------------------------------------
+    # VELOCITY ARROWS
+    # --------------------------------------------------
+
     def arrow(center, velocity, color, name):
 
         end = center + velocity*0.15
@@ -242,65 +282,146 @@ with tab1:
         return go.Scatter3d(
             x=[center[0], end[0]],
             y=[center[1], end[1]],
-            z=[0, 0],
+            z=[center[2], end[2]],
+
             mode="lines+markers",
+
             line=dict(
                 color=color,
                 width=7
             ),
+
             marker=dict(
                 size=3,
                 color=color
             ),
+
             name=name
         )
+
+    # --------------------------------------------------
+    # CALCULATE EQUAL 3D AXIS RANGES
+    # --------------------------------------------------
+
+    all_centers = np.vstack([
+        np.vstack(frame)
+        for frame in frames
+    ])
+
+    lower_bounds = np.min(all_centers, axis=0) - radius
+    upper_bounds = np.max(all_centers, axis=0) + radius
+
+    scene_mid = (lower_bounds + upper_bounds) / 2
+
+    # Same numerical span for X, Y and Z
+    cube_size = np.max(upper_bounds - lower_bounds) + 0.6
+
+    half_size = cube_size / 2
+
+    x_range = [
+        float(scene_mid[0] - half_size),
+        float(scene_mid[0] + half_size)
+    ]
+
+    y_range = [
+        float(scene_mid[1] - half_size),
+        float(scene_mid[1] + half_size)
+    ]
+
+    z_range = [
+        float(scene_mid[2] - half_size),
+        float(scene_mid[2] + half_size)
+    ]
+
+    # --------------------------------------------------
+    # CREATE FIGURE
+    # --------------------------------------------------
 
     initial_a, initial_b = frames[0]
 
     fig = go.Figure()
 
     fig.add_trace(
-        sphere_trace(initial_a, "#20a4ff", "Body A")
+        sphere_trace(
+            initial_a,
+            "#20a4ff",
+            "Body A"
+        )
     )
 
     fig.add_trace(
-        sphere_trace(initial_b, "#ff963d", "Body B")
+        sphere_trace(
+            initial_b,
+            "#ff963d",
+            "Body B"
+        )
     )
 
     fig.add_trace(
-        arrow(initial_a, v1, "#20a4ff", "Velocity A")
+        arrow(
+            initial_a,
+            v1,
+            "#20a4ff",
+            "Velocity A"
+        )
     )
 
     fig.add_trace(
-        arrow(initial_b, v2, "#ff963d", "Velocity B")
+        arrow(
+            initial_b,
+            v2,
+            "#ff963d",
+            "Velocity B"
+        )
     )
 
-    # Animation frames
+    # --------------------------------------------------
+    # ANIMATION FRAMES
+    # --------------------------------------------------
+
     plot_frames = []
 
     for i, (pa, pb) in enumerate(frames):
 
         current_v1 = (
-            v1 if time_values[i] <= 0 else v1_final
+            v1 if time_values[i] <= 0
+            else v1_final
         )
 
         current_v2 = (
-            v2 if time_values[i] <= 0 else v2_final
+            v2 if time_values[i] <= 0
+            else v2_final
         )
 
         plot_frames.append(
             go.Frame(
                 name=str(i),
+
                 data=[
-                    sphere_trace(pa, "#20a4ff", "Body A"),
-                    sphere_trace(pb, "#ff963d", "Body B"),
-                    arrow(
-                        pa, current_v1,
-                        "#20a4ff", "Velocity A"
+                    sphere_trace(
+                        pa,
+                        "#20a4ff",
+                        "Body A"
                     ),
+
+                    sphere_trace(
+                        pb,
+                        "#ff963d",
+                        "Body B"
+                    ),
+
                     arrow(
-                        pb, current_v2,
-                        "#ff963d", "Velocity B"
+                        pa,
+                        current_v1,
+                        "#20a4ff",
+                        "Velocity A"
+                    ),
+
+                    arrow(
+                        pb,
+                        current_v2,
+                        "#ff963d",
+                        "Velocity B"
                     )
                 ]
             )
@@ -308,18 +429,28 @@ with tab1:
 
     fig.frames = plot_frames
 
-    # 3D layout and animation controls
+    # --------------------------------------------------
+    # FIGURE LAYOUT
+    # --------------------------------------------------
+
     fig.update_layout(
-        height=560,
+
+        height=600,
+
         paper_bgcolor="#0d1929",
         plot_bgcolor="#0d1929",
-        font=dict(color="#dceaff"),
+
+        font=dict(
+            color="#dceaff"
+        ),
 
         scene=dict(
+
             bgcolor="#0d1929",
 
             xaxis=dict(
                 title="X (m)",
+                range=x_range,
                 backgroundcolor="#0d1929",
                 gridcolor="#263b55",
                 zerolinecolor="#526780"
@@ -327,6 +458,7 @@ with tab1:
 
             yaxis=dict(
                 title="Y (m)",
+                range=y_range,
                 backgroundcolor="#0d1929",
                 gridcolor="#263b55",
                 zerolinecolor="#526780"
@@ -334,21 +466,47 @@ with tab1:
 
             zaxis=dict(
                 title="Z (m)",
+                range=z_range,
                 backgroundcolor="#0d1929",
                 gridcolor="#263b55",
                 zerolinecolor="#526780"
             ),
 
-            aspectmode="cube",
+            aspectmode="manual",
+
+            aspectratio=dict(
+                x=1,
+                y=1,
+                z=1
+            ),
 
             camera=dict(
-                eye=dict(x=1.7, y=1.7, z=1.35),
-                up=dict(x=0, y=0, z=1)
+                eye=dict(
+                    x=1.6,
+                    y=1.6,
+                    z=1.3
+                ),
+
+                up=dict(
+                    x=0,
+                    y=0,
+                    z=1
+                ),
+
+                projection=dict(
+                    type="orthographic"
+                )
             )
         ),
 
-        margin=dict(l=0, r=0, t=20, b=0),
+        margin=dict(
+            l=0,
+            r=0,
+            t=20,
+            b=0
+        ),
 
+        # PLAY AND PAUSE
         updatemenus=[
             dict(
                 type="buttons",
@@ -357,19 +515,23 @@ with tab1:
                 y=1.08,
 
                 buttons=[
+
                     dict(
                         label="▶ Play",
                         method="animate",
+
                         args=[
                             None,
                             {
                                 "frame": {
-                                    "duration": 50,
+                                    "duration": 40,
                                     "redraw": True
                                 },
+
                                 "transition": {
                                     "duration": 0
                                 },
+
                                 "fromcurrent": True,
                                 "mode": "immediate"
                             }
@@ -379,6 +541,7 @@ with tab1:
                     dict(
                         label="⏸ Pause",
                         method="animate",
+
                         args=[
                             [None],
                             {
@@ -394,6 +557,7 @@ with tab1:
             )
         ],
 
+        # TIMELINE SLIDER
         sliders=[
             dict(
                 active=0,
@@ -401,21 +565,26 @@ with tab1:
                 steps=[
                     dict(
                         method="animate",
+
                         args=[
                             [str(i)],
                             {
                                 "mode": "immediate",
+
                                 "frame": {
                                     "duration": 0,
                                     "redraw": True
                                 },
+
                                 "transition": {
                                     "duration": 0
                                 }
                             }
                         ],
+
                         label=f"{time_values[i]:.2f}"
                     )
+
                     for i in range(len(time_values))
                 ],
 
@@ -429,6 +598,7 @@ with tab1:
     st.plotly_chart(
         fig,
         use_container_width=True,
+
         config={
             "displayModeBar": True,
             "responsive": True
@@ -437,10 +607,12 @@ with tab1:
 
     st.caption(
         "Blue = Body A | Orange = Body B | "
-        "Use Play, Pause or the timeline to observe the collision."
+        "Use Play, Pause or the timeline to observe collision."
     )
 
-# ---------------- CALCULATIONS ----------------
+# ==================================================
+# CALCULATIONS
+# ==================================================
 
 with tab2:
 
@@ -464,6 +636,7 @@ with tab2:
     )
 
     results = pd.DataFrame({
+
         "Parameter": [
             "Initial velocity A (X)",
             "Initial velocity A (Y)",
@@ -476,10 +649,14 @@ with tab2:
         ],
 
         "Value": [
-            v1[0], v1[1],
-            v2[0], v2[1],
-            v1_final[0], v1_final[1],
-            v2_final[0], v2_final[1]
+            v1[0],
+            v1[1],
+            v2[0],
+            v2[1],
+            v1_final[0],
+            v1_final[1],
+            v2_final[0],
+            v2_final[1]
         ]
     })
 
@@ -513,22 +690,28 @@ with tab2:
     )
 
     if relative_normal < 0:
+
         st.success(
             "Bodies are approaching along the contact normal."
         )
+
     else:
+
         st.warning(
-            "Bodies are not approaching along the contact normal. "
-            "No collision impulse is applied."
+            "Bodies are not approaching along the contact "
+            "normal. No collision impulse is applied."
         )
 
-# ---------------- GRAPHS ----------------
+# ==================================================
+# GRAPHS
+# ==================================================
 
 with tab3:
 
     st.subheader("Velocity Comparison")
 
     graph_data = pd.DataFrame({
+
         "Body": [
             "A Initial",
             "A Final",
@@ -558,6 +741,7 @@ with tab3:
     st.subheader("Kinetic Energy")
 
     energy_data = pd.DataFrame({
+
         "Stage": [
             "Before Impact",
             "After Impact"
@@ -573,35 +757,37 @@ with tab3:
         energy_data.set_index("Stage")
     )
 
-# ---------------- THEORY ----------------
+# ==================================================
+# THEORY
+# ==================================================
 
 with tab4:
 
     st.subheader("Theory of Impact")
 
-    st.markdown("""
+    st.markdown(r"""
     ### 1. Conservation of Linear Momentum
 
     For an isolated two-body collision:
 
-    \\[
+    \[
     m_1u_1+m_2u_2=m_1v_1+m_2v_2
-    \\]
+    \]
 
     ### 2. Newton's Law of Restitution
 
     Along the line of impact:
 
-    \\[
-    e=\\frac{\\text{Relative velocity of separation}}
-    {\\text{Relative velocity of approach}}
-    \\]
+    \[
+    e=\frac{\text{Relative velocity of separation}}
+    {\text{Relative velocity of approach}}
+    \]
 
     ### 3. Impulse-Momentum Principle
 
-    \\[
+    \[
     J=m(v-u)
-    \\]
+    \]
 
     ### 4. Coefficient of Restitution
 
@@ -624,7 +810,9 @@ with tab4:
     - No tangential friction impulse is considered.
     """)
 
-# ---------------- FOOTER ----------------
+# ==================================================
+# FOOTER
+# ==================================================
 
 st.markdown("---")
 
