@@ -1,3 +1,4 @@
+
 import streamlit as st
 import numpy as np
 import plotly.graph_objects as go
@@ -39,22 +40,6 @@ h1, h2, h3 {
 .hero p {
     color: #a8bfd9;
 }
-.metric-card {
-    background: #12243a;
-    border: 1px solid #254563;
-    border-radius: 12px;
-    padding: 17px;
-    margin-bottom: 10px;
-}
-.metric-label {
-    color: #91abc7;
-    font-size: 12px;
-}
-.metric-value {
-    color: #4db8ff;
-    font-size: 24px;
-    font-weight: bold;
-}
 .section-title {
     color: #4db8ff;
     font-size: 20px;
@@ -87,13 +72,21 @@ impact_type = st.sidebar.selectbox(
 st.sidebar.markdown("---")
 st.sidebar.subheader("Body A")
 
-m1 = st.sidebar.slider("Mass A (kg)", 1.0, 50.0, 5.0, 0.5)
-u1 = st.sidebar.slider("Initial Speed A (m/s)", 0.0, 20.0, 8.0, 0.5)
+m1 = st.sidebar.slider(
+    "Mass A (kg)", 1.0, 50.0, 5.0, 0.5
+)
+u1 = st.sidebar.slider(
+    "Initial Speed A (m/s)", 0.0, 20.0, 8.0, 0.5
+)
 
 st.sidebar.subheader("Body B")
 
-m2 = st.sidebar.slider("Mass B (kg)", 1.0, 50.0, 5.0, 0.5)
-u2 = st.sidebar.slider("Initial Speed B (m/s)", 0.0, 20.0, 0.0, 0.5)
+m2 = st.sidebar.slider(
+    "Mass B (kg)", 1.0, 50.0, 5.0, 0.5
+)
+u2 = st.sidebar.slider(
+    "Initial Speed B (m/s)", 0.0, 20.0, 0.0, 0.5
+)
 
 e = st.sidebar.slider(
     "Coefficient of Restitution",
@@ -105,6 +98,7 @@ angle2 = 180.0
 normal_angle = 0.0
 
 if impact_type == "Oblique Impact":
+
     st.sidebar.markdown("---")
     st.sidebar.subheader("Direction Settings")
 
@@ -130,10 +124,8 @@ v1 = u1 * unit(angle1)
 v2 = u2 * unit(angle2)
 n = unit(normal_angle)
 
-# Normal relative velocity
 relative_normal = np.dot(v2 - v1, n)
 
-# Tangential velocity is unchanged for smooth spheres
 if relative_normal < 0:
     impulse = -(1 + e) * relative_normal / (1/m1 + 1/m2)
 else:
@@ -173,7 +165,8 @@ tab1, tab2, tab3, tab4 = st.tabs([
 with tab1:
 
     st.markdown(
-        '<div class="section-title">Interactive Collision Environment</div>',
+        '<div class="section-title">'
+        'Interactive Collision Environment</div>',
         unsafe_allow_html=True
     )
 
@@ -184,14 +177,12 @@ with tab1:
 
     radius = 0.65
 
-    # Initial centres are separated along the line of centres
-    start_a = -1.5*n
-    start_b = 1.5*n
+    # Sphere centres touch at the idealised collision instant
+    start_a = -radius * n
+    start_b = radius * n
 
-    # Collision occurs at t = 0
-    # Bodies move before collision with initial velocities,
-    # and after collision with calculated final velocities.
-    time_values = np.linspace(-0.5, 0.5, 31)
+    # More frames for smoother animation
+    time_values = np.linspace(-0.5, 0.5, 61)
 
     frames = []
 
@@ -206,26 +197,44 @@ with tab1:
 
         frames.append((pos_a, pos_b))
 
-    # Sphere surface
-    phi = np.linspace(0, 2*np.pi, 24)
-    theta = np.linspace(0, np.pi, 16)
+    # High-resolution sphere geometry
+    phi = np.linspace(0, 2*np.pi, 48)
+    theta = np.linspace(0, np.pi, 36)
 
-    X = radius*np.outer(np.cos(phi), np.sin(theta))
-    Y = radius*np.outer(np.sin(phi), np.sin(theta))
-    Z = radius*np.outer(np.ones_like(phi), np.cos(theta))
+    PHI, THETA = np.meshgrid(phi, theta)
 
+    X = radius * np.cos(PHI) * np.sin(THETA)
+    Y = radius * np.sin(PHI) * np.sin(THETA)
+    Z = radius * np.cos(THETA)
+
+    # Realistic 3D sphere
     def sphere_trace(center, color, name):
+
         return go.Surface(
             x=X + center[0],
             y=Y + center[1],
             z=Z,
-            surfacecolor=np.zeros_like(X),
+            surfacecolor=np.ones_like(X),
             colorscale=[[0, color], [1, color]],
             showscale=False,
             name=name,
-            opacity=1
+            opacity=1,
+            lighting=dict(
+                ambient=0.35,
+                diffuse=0.85,
+                specular=1.0,
+                roughness=0.25,
+                fresnel=0.25
+            ),
+            lightposition=dict(
+                x=100,
+                y=200,
+                z=150
+            ),
+            hoverinfo="skip"
         )
 
+    # Velocity arrows
     def arrow(center, velocity, color, name):
 
         end = center + velocity*0.15
@@ -235,8 +244,14 @@ with tab1:
             y=[center[1], end[1]],
             z=[0, 0],
             mode="lines+markers",
-            line=dict(color=color, width=7),
-            marker=dict(size=3, color=color),
+            line=dict(
+                color=color,
+                width=7
+            ),
+            marker=dict(
+                size=3,
+                color=color
+            ),
             name=name
         )
 
@@ -244,19 +259,34 @@ with tab1:
 
     fig = go.Figure()
 
-    fig.add_trace(sphere_trace(initial_a, "#20a4ff", "Body A"))
-    fig.add_trace(sphere_trace(initial_b, "#ff963d", "Body B"))
+    fig.add_trace(
+        sphere_trace(initial_a, "#20a4ff", "Body A")
+    )
+
+    fig.add_trace(
+        sphere_trace(initial_b, "#ff963d", "Body B")
+    )
 
     fig.add_trace(
         arrow(initial_a, v1, "#20a4ff", "Velocity A")
     )
+
     fig.add_trace(
         arrow(initial_b, v2, "#ff963d", "Velocity B")
     )
 
+    # Animation frames
     plot_frames = []
 
     for i, (pa, pb) in enumerate(frames):
+
+        current_v1 = (
+            v1 if time_values[i] <= 0 else v1_final
+        )
+
+        current_v2 = (
+            v2 if time_values[i] <= 0 else v2_final
+        )
 
         plot_frames.append(
             go.Frame(
@@ -264,47 +294,68 @@ with tab1:
                 data=[
                     sphere_trace(pa, "#20a4ff", "Body A"),
                     sphere_trace(pb, "#ff963d", "Body B"),
-                    arrow(pa, v1 if i < 15 else v1_final,
-                          "#20a4ff", "Velocity A"),
-                    arrow(pb, v2 if i < 15 else v2_final,
-                          "#ff963d", "Velocity B")
+                    arrow(
+                        pa, current_v1,
+                        "#20a4ff", "Velocity A"
+                    ),
+                    arrow(
+                        pb, current_v2,
+                        "#ff963d", "Velocity B"
+                    )
                 ]
             )
         )
 
     fig.frames = plot_frames
 
+    # 3D layout and animation controls
     fig.update_layout(
         height=560,
         paper_bgcolor="#0d1929",
         plot_bgcolor="#0d1929",
         font=dict(color="#dceaff"),
+
         scene=dict(
             bgcolor="#0d1929",
+
             xaxis=dict(
                 title="X (m)",
                 backgroundcolor="#0d1929",
-                gridcolor="#263b55"
+                gridcolor="#263b55",
+                zerolinecolor="#526780"
             ),
+
             yaxis=dict(
                 title="Y (m)",
                 backgroundcolor="#0d1929",
-                gridcolor="#263b55"
+                gridcolor="#263b55",
+                zerolinecolor="#526780"
             ),
+
             zaxis=dict(
                 title="Z (m)",
                 backgroundcolor="#0d1929",
-                gridcolor="#263b55"
+                gridcolor="#263b55",
+                zerolinecolor="#526780"
             ),
-            aspectmode="cube"
+
+            aspectmode="cube",
+
+            camera=dict(
+                eye=dict(x=1.7, y=1.7, z=1.35),
+                up=dict(x=0, y=0, z=1)
+            )
         ),
+
         margin=dict(l=0, r=0, t=20, b=0),
+
         updatemenus=[
             dict(
                 type="buttons",
                 showactive=False,
                 x=0.05,
                 y=1.08,
+
                 buttons=[
                     dict(
                         label="▶ Play",
@@ -312,18 +363,29 @@ with tab1:
                         args=[
                             None,
                             {
-                                "frame": {"duration": 100, "redraw": True},
-                                "fromcurrent": True
+                                "frame": {
+                                    "duration": 50,
+                                    "redraw": True
+                                },
+                                "transition": {
+                                    "duration": 0
+                                },
+                                "fromcurrent": True,
+                                "mode": "immediate"
                             }
                         ]
                     ),
+
                     dict(
                         label="⏸ Pause",
                         method="animate",
                         args=[
                             [None],
                             {
-                                "frame": {"duration": 0, "redraw": False},
+                                "frame": {
+                                    "duration": 0,
+                                    "redraw": False
+                                },
                                 "mode": "immediate"
                             }
                         ]
@@ -331,9 +393,11 @@ with tab1:
                 ]
             )
         ],
+
         sliders=[
             dict(
                 active=0,
+
                 steps=[
                     dict(
                         method="animate",
@@ -344,6 +408,9 @@ with tab1:
                                 "frame": {
                                     "duration": 0,
                                     "redraw": True
+                                },
+                                "transition": {
+                                    "duration": 0
                                 }
                             }
                         ],
@@ -351,6 +418,7 @@ with tab1:
                     )
                     for i in range(len(time_values))
                 ],
+
                 x=0.1,
                 y=0,
                 len=0.85
@@ -358,11 +426,18 @@ with tab1:
         ]
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        fig,
+        use_container_width=True,
+        config={
+            "displayModeBar": True,
+            "responsive": True
+        }
+    )
 
     st.caption(
         "Blue = Body A | Orange = Body B | "
-        "Use the animation controls to observe the collision."
+        "Use Play, Pause or the timeline to observe the collision."
     )
 
 # ---------------- CALCULATIONS ----------------
@@ -373,9 +448,20 @@ with tab2:
 
     c1, c2, c3 = st.columns(3)
 
-    c1.metric("Impulse Magnitude", f"{J:.3f} N·s")
-    c2.metric("Energy Loss", f"{energy_loss:.3f} J")
-    c3.metric("Restitution", f"{e:.2f}")
+    c1.metric(
+        "Impulse Magnitude",
+        f"{J:.3f} N·s"
+    )
+
+    c2.metric(
+        "Energy Loss",
+        f"{energy_loss:.3f} J"
+    )
+
+    c3.metric(
+        "Restitution",
+        f"{e:.2f}"
+    )
 
     results = pd.DataFrame({
         "Parameter": [
@@ -388,6 +474,7 @@ with tab2:
             "Final velocity B (X)",
             "Final velocity B (Y)"
         ],
+
         "Value": [
             v1[0], v1[1],
             v2[0], v2[1],
@@ -396,18 +483,23 @@ with tab2:
         ]
     })
 
-    st.dataframe(results, use_container_width=True)
+    st.dataframe(
+        results,
+        use_container_width=True
+    )
 
     st.subheader("Momentum Conservation")
 
     st.write(
         f"Momentum before impact: "
-        f"({momentum_before[0]:.3f}, {momentum_before[1]:.3f}) kg·m/s"
+        f"({momentum_before[0]:.3f}, "
+        f"{momentum_before[1]:.3f}) kg·m/s"
     )
 
     st.write(
         f"Momentum after impact: "
-        f"({momentum_after[0]:.3f}, {momentum_after[1]:.3f}) kg·m/s"
+        f"({momentum_after[0]:.3f}, "
+        f"{momentum_after[1]:.3f}) kg·m/s"
     )
 
     st.write(
@@ -421,9 +513,14 @@ with tab2:
     )
 
     if relative_normal < 0:
-        st.success("Bodies are approaching along the contact normal.")
+        st.success(
+            "Bodies are approaching along the contact normal."
+        )
     else:
-        st.warning("Bodies are not approaching along the contact normal. No collision impulse is applied.")
+        st.warning(
+            "Bodies are not approaching along the contact normal. "
+            "No collision impulse is applied."
+        )
 
 # ---------------- GRAPHS ----------------
 
@@ -432,12 +529,25 @@ with tab3:
     st.subheader("Velocity Comparison")
 
     graph_data = pd.DataFrame({
-        "Body": ["A Initial", "A Final", "B Initial", "B Final"],
-        "X Velocity": [
-            v1[0], v1_final[0], v2[0], v2_final[0]
+        "Body": [
+            "A Initial",
+            "A Final",
+            "B Initial",
+            "B Final"
         ],
+
+        "X Velocity": [
+            v1[0],
+            v1_final[0],
+            v2[0],
+            v2_final[0]
+        ],
+
         "Y Velocity": [
-            v1[1], v1_final[1], v2[1], v2_final[1]
+            v1[1],
+            v1_final[1],
+            v2[1],
+            v2_final[1]
         ]
     })
 
@@ -448,8 +558,15 @@ with tab3:
     st.subheader("Kinetic Energy")
 
     energy_data = pd.DataFrame({
-        "Stage": ["Before Impact", "After Impact"],
-        "Energy (J)": [energy_before, energy_after]
+        "Stage": [
+            "Before Impact",
+            "After Impact"
+        ],
+
+        "Energy (J)": [
+            energy_before,
+            energy_after
+        ]
     })
 
     st.bar_chart(
@@ -507,7 +624,10 @@ with tab4:
     - No tangential friction impulse is considered.
     """)
 
+# ---------------- FOOTER ----------------
+
 st.markdown("---")
+
 st.caption(
     "IMPACTLAB | Engineering Mechanics Virtual Laboratory | "
     "Interactive Educational Simulation"
