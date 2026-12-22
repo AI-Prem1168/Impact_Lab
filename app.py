@@ -4,831 +4,706 @@ import numpy as np
 import plotly.graph_objects as go
 import pandas as pd
 
+from physics.central_impact import direct_central_impact
+from physics.oblique_impact import oblique_central_impact
+from physics.eccentric_impact import eccentric_impact
+from physics.restitution import restitution_properties
+from physics.real_world import (
+    wall_impact,
+    ball_ground_impact,
+    multiple_body_impact
+)
+from physics.friction_impact import frictional_impact
+
+
+# --------------------------------------------------
+# PAGE CONFIGURATION
+# --------------------------------------------------
+
 st.set_page_config(
-    page_title="ImpactLab | Mechanics Studio",
+    page_title="ImpactLab | Engineering Mechanics",
     page_icon="💥",
     layout="wide"
 )
 
-# ==================================================
-# PAGE DESIGN
-# ==================================================
-
 st.markdown("""
 <style>
-.stApp {
-    background: #08111f;
-    color: #e8f1ff;
+.main {
+    background-color: #0e1117;
 }
 .block-container {
-    padding-top: 1.5rem;
     max-width: 1500px;
+    padding-top: 2rem;
 }
-h1, h2, h3 {
-    color: #eaf3ff;
+h1 {
+    color: #55c8ff;
 }
-.hero {
-    background: linear-gradient(120deg,#102b4b,#101b30);
-    padding: 25px;
-    border-radius: 15px;
-    border: 1px solid #245078;
-    margin-bottom: 20px;
+h2, h3 {
+    color: #e6f1ff;
 }
-.hero h1 {
-    color: #4db8ff;
-    font-size: 38px;
-    margin-bottom: 5px;
-}
-.hero p {
-    color: #a8bfd9;
-}
-.section-title {
-    color: #4db8ff;
-    font-size: 20px;
-    font-weight: bold;
-    margin-top: 15px;
+[data-testid="stMetric"] {
+    background: #192432;
+    padding: 15px;
+    border-radius: 12px;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# ==================================================
+
+# --------------------------------------------------
 # HEADER
-# ==================================================
+# --------------------------------------------------
 
-st.markdown("""
-<div class="hero">
-<h1>💥 IMPACTLAB</h1>
-<h3>3D Impact Mechanics Simulation Studio</h3>
-<p>
-Interactive Engineering Mechanics Laboratory |
-Direct Impact • Oblique Impact • Collision Dynamics
-</p>
-</div>
-""", unsafe_allow_html=True)
+st.title("💥 ImpactLab")
+st.subheader("Engineering Mechanics — Impact Simulation Laboratory")
 
-# ==================================================
-# SIDEBAR CONTROLS
-# ==================================================
-
-st.sidebar.title("⚙️ Simulation Controls")
-
-impact_type = st.sidebar.selectbox(
-    "Select Impact Type",
-    ["Direct Impact", "Oblique Impact"]
+st.caption(
+    "Interactive collision mechanics | Physics calculations | "
+    "3D visualisation | Energy and momentum analysis"
 )
 
-st.sidebar.markdown("---")
-st.sidebar.subheader("Body A")
+st.divider()
 
-m1 = st.sidebar.slider(
-    "Mass A (kg)", 1.0, 50.0, 5.0, 0.5
+
+# --------------------------------------------------
+# SCENARIO SELECTION
+# --------------------------------------------------
+
+scenarios = [
+    "1. Direct Central Impact",
+    "2. Oblique Central Impact",
+    "3. Direct Eccentric Impact",
+    "4. Oblique Eccentric Impact",
+    "5. Perfectly Elastic Impact",
+    "6. Partially Elastic Impact",
+    "7. Perfectly Inelastic Impact",
+    "8. Body–Fixed Wall Impact",
+    "9. Body–Moving Wall Impact",
+    "10. Ball–Ground Impact",
+    "11. Multiple-Body Impact",
+    "12. Impact with Friction"
+]
+
+scenario = st.selectbox(
+    "SELECT IMPACT SCENARIO",
+    scenarios
 )
 
-u1 = st.sidebar.slider(
-    "Initial Speed A (m/s)", 0.0, 20.0, 8.0, 0.5
-)
+st.divider()
 
-st.sidebar.subheader("Body B")
 
-m2 = st.sidebar.slider(
-    "Mass B (kg)", 1.0, 50.0, 5.0, 0.5
-)
+# --------------------------------------------------
+# INPUT CONTROLS
+# --------------------------------------------------
 
-u2 = st.sidebar.slider(
-    "Initial Speed B (m/s)", 0.0, 20.0, 0.0, 0.5
-)
+st.header("⚙️ Simulation Parameters")
 
-e = st.sidebar.slider(
-    "Coefficient of Restitution",
-    0.0, 1.0, 0.8, 0.05
-)
+col1, col2, col3 = st.columns(3)
 
-angle1 = 0.0
-angle2 = 180.0
-normal_angle = 0.0
-
-if impact_type == "Oblique Impact":
-
-    st.sidebar.markdown("---")
-    st.sidebar.subheader("Direction Settings")
-
-    angle1 = st.sidebar.slider(
-        "Direction of A (degrees)",
-        -180, 180, 0
+with col1:
+    m1 = st.number_input(
+        "Mass of Body A (kg)",
+        min_value=0.1,
+        value=5.0,
+        step=0.5
     )
 
-    angle2 = st.sidebar.slider(
-        "Direction of B (degrees)",
-        -180, 180, 180
+    u1 = st.number_input(
+        "Initial velocity A (m/s)",
+        value=10.0,
+        step=0.5
     )
 
-    normal_angle = st.sidebar.slider(
-        "Line of Centres (degrees)",
-        -180, 180, 0
+with col2:
+    m2 = st.number_input(
+        "Mass of Body B (kg)",
+        min_value=0.1,
+        value=3.0,
+        step=0.5
     )
 
-# ==================================================
-# PHYSICS ENGINE
-# ==================================================
-
-def unit(angle):
-    rad = np.radians(angle)
-    return np.array([
-        np.cos(rad),
-        np.sin(rad)
-    ])
-
-v1 = u1 * unit(angle1)
-v2 = u2 * unit(angle2)
-n = unit(normal_angle)
-
-relative_normal = np.dot(v2 - v1, n)
-
-if relative_normal < 0:
-    impulse = (
-        -(1 + e) * relative_normal
-        / (1/m1 + 1/m2)
-    )
-else:
-    impulse = 0.0
-
-J = impulse
-
-v1_final = v1 - (J/m1) * n
-v2_final = v2 + (J/m2) * n
-
-momentum_before = m1*v1 + m2*v2
-momentum_after = m1*v1_final + m2*v2_final
-
-energy_before = (
-    0.5*m1*np.dot(v1, v1)
-    + 0.5*m2*np.dot(v2, v2)
-)
-
-energy_after = (
-    0.5*m1*np.dot(v1_final, v1_final)
-    + 0.5*m2*np.dot(v2_final, v2_final)
-)
-
-energy_loss = energy_before - energy_after
-
-# ==================================================
-# NAVIGATION
-# ==================================================
-
-tab1, tab2, tab3, tab4 = st.tabs([
-    "🌐 3D Simulation",
-    "📊 Calculations",
-    "📈 Graphs",
-    "📚 Theory"
-])
-
-# ==================================================
-# 3D SIMULATION
-# ==================================================
-
-with tab1:
-
-    st.markdown(
-        '<div class="section-title">'
-        'Interactive Collision Environment'
-        '</div>',
-        unsafe_allow_html=True
+    u2 = st.number_input(
+        "Initial velocity B (m/s)",
+        value=0.0,
+        step=0.5
     )
 
-    st.info(
-        "Two smooth spherical bodies collide along "
-        "their common line of centres."
+with col3:
+    e = st.slider(
+        "Coefficient of Restitution",
+        min_value=0.0,
+        max_value=1.0,
+        value=0.8,
+        step=0.05
     )
 
-    radius = 0.65
+    angle = st.slider(
+        "Line of Impact Angle (degrees)",
+        min_value=-60,
+        max_value=60,
+        value=0
+    )
 
-    # Initial centres touch at t = 0
-    start_a = -radius * n
-    start_b = radius * n
 
-    # Animation timeline
-    time_values = np.linspace(-0.5, 0.5, 61)
+# --------------------------------------------------
+# ADVANCED PARAMETERS
+# --------------------------------------------------
 
-    frames = []
+with st.expander("Advanced simulation settings"):
 
-    for t in time_values:
+    I1 = st.number_input(
+        "Moment of inertia A (kg m²)",
+        min_value=0.1,
+        value=2.0
+    )
 
-        if t <= 0:
-            pos_a = start_a + v1*t
-            pos_b = start_b + v2*t
-        else:
-            pos_a = start_a + v1_final*t
-            pos_b = start_b + v2_final*t
+    I2 = st.number_input(
+        "Moment of inertia B (kg m²)",
+        min_value=0.1,
+        value=2.0
+    )
 
-        frames.append((pos_a, pos_b))
+    omega1 = st.number_input(
+        "Angular velocity A (rad/s)",
+        value=0.0
+    )
 
-    # --------------------------------------------------
-    # SPHERE GEOMETRY
-    # --------------------------------------------------
+    omega2 = st.number_input(
+        "Angular velocity B (rad/s)",
+        value=0.0
+    )
 
-    phi = np.linspace(0, 2*np.pi, 48)
-    theta = np.linspace(0, np.pi, 36)
+    offset = st.number_input(
+        "Impact eccentricity (m)",
+        min_value=0.01,
+        value=0.2
+    )
 
-    PHI, THETA = np.meshgrid(phi, theta)
+    mu = st.slider(
+        "Coefficient of friction",
+        min_value=0.0,
+        max_value=1.0,
+        value=0.3
+    )
 
-    X = radius * np.cos(PHI) * np.sin(THETA)
-    Y = radius * np.sin(PHI) * np.sin(THETA)
-    Z = radius * np.cos(THETA)
+    wall_speed = st.number_input(
+        "Wall velocity (m/s)",
+        value=0.0
+    )
 
-    def sphere_trace(center, color, name):
+    ground_speed = st.number_input(
+        "Ground velocity (m/s)",
+        value=0.0
+    )
 
-        return go.Surface(
-            x=X + center[0],
-            y=Y + center[1],
-            z=Z,
+    tangential_speed = st.number_input(
+        "Tangential velocity (m/s)",
+        value=2.0
+    )
 
-            surfacecolor=np.ones_like(X),
 
-            colorscale=[
-                [0, color],
-                [1, color]
-            ],
+# --------------------------------------------------
+# SIMULATION ENGINE
+# --------------------------------------------------
 
-            showscale=False,
-            name=name,
-            opacity=1,
+def run_simulation():
 
-            lighting=dict(
-                ambient=0.4,
-                diffuse=0.85,
-                specular=0.9,
-                roughness=0.25,
-                fresnel=0.2
-            ),
+    result = {}
 
-            lightposition=dict(
-                x=100,
-                y=200,
-                z=150
-            ),
+    if scenario.startswith("1."):
 
-            hoverinfo="skip"
+        result = direct_central_impact(
+            m1, m2, u1, u2, e
         )
 
-    # --------------------------------------------------
-    # VELOCITY ARROWS
-    # --------------------------------------------------
+    elif scenario.startswith("2."):
 
-    def arrow(center, velocity, color, name):
-
-        end = center + velocity * 0.15
-
-        return go.Scatter3d(
-            x=[center[0], end[0]],
-            y=[center[1], end[1]],
-            z=[0, 0],
-
-            mode="lines+markers",
-
-            line=dict(
-                color=color,
-                width=7
-            ),
-
-            marker=dict(
-                size=3,
-                color=color
-            ),
-
-            name=name
+        result = oblique_central_impact(
+            m1,
+            m2,
+            [u1, 0],
+            [u2, 0],
+            angle,
+            e
         )
 
-    # --------------------------------------------------
-    # EQUAL AXIS SCALING
-    # --------------------------------------------------
+    elif scenario.startswith("3."):
 
-    # All body centres are 2D (X,Y) coordinates.
-    # We calculate the X and Y ranges separately,
-    # then give Z the same numerical range.
+        result = eccentric_impact(
+            m1, m2,
+            I1, I2,
+            [u1, 0],
+            [u2, 0],
+            omega1, omega2,
+            e,
+            [0, offset],
+            [1, offset]
+        )
 
-    all_centers = np.vstack([
-        np.vstack(frame)
-        for frame in frames
-    ])
+    elif scenario.startswith("4."):
 
-    lower_bounds = (
-        np.min(all_centers, axis=0) - radius
-    )
+        theta = np.radians(angle)
 
-    upper_bounds = (
-        np.max(all_centers, axis=0) + radius
-    )
+        n = np.array([
+            np.cos(theta),
+            np.sin(theta)
+        ])
 
-    scene_mid = (
-        lower_bounds + upper_bounds
-    ) / 2
+        t = np.array([-n[1], n[0]])
 
-    cube_size = max(
-        float(np.max(upper_bounds - lower_bounds)),
-        2 * radius
-    ) + 0.6
+        r1 = offset * t
+        r2 = n + offset * t
 
-    half_size = cube_size / 2
+        result = eccentric_impact(
+            m1, m2,
+            I1, I2,
+            [u1, 0],
+            [u2, 0],
+            omega1, omega2,
+            e,
+            r1,
+            r2
+        )
 
-    x_range = [
-        float(scene_mid[0] - half_size),
-        float(scene_mid[0] + half_size)
-    ]
+    elif scenario.startswith("5."):
 
-    y_range = [
-        float(scene_mid[1] - half_size),
-        float(scene_mid[1] + half_size)
-    ]
+        result = direct_central_impact(
+            m1, m2, u1, u2, 1.0
+        )
 
-    z_range = [
-        -half_size,
-        half_size
-    ]
+    elif scenario.startswith("6."):
 
-    # --------------------------------------------------
-    # CREATE FIGURE
-    # --------------------------------------------------
+        result = direct_central_impact(
+            m1, m2, u1, u2, 0.5
+        )
 
-    initial_a, initial_b = frames[0]
+    elif scenario.startswith("7."):
+
+        result = direct_central_impact(
+            m1, m2, u1, u2, 0.0
+        )
+
+    elif scenario.startswith("8."):
+
+        result = wall_impact(
+            m1, u1, 0.0, e
+        )
+
+    elif scenario.startswith("9."):
+
+        result = wall_impact(
+            m1, u1, wall_speed, e
+        )
+
+    elif scenario.startswith("10."):
+
+        result = ball_ground_impact(
+            m1,
+            [u1, -abs(u2)],
+            ground_speed,
+            e
+        )
+
+    elif scenario.startswith("11."):
+
+        result = multiple_body_impact(
+            [m1, m2, m1],
+            [u1, u2, 0.0],
+            e
+        )
+
+    elif scenario.startswith("12."):
+
+        result = frictional_impact(
+            m1, m2,
+            I1, I2,
+            [u1, tangential_speed],
+            [u2, 0],
+            omega1, omega2,
+            [0, offset],
+            [1, offset],
+            e, mu
+        )
+
+    return result
+
+
+# --------------------------------------------------
+# 3D SPHERE VISUALISATION
+# --------------------------------------------------
+
+def create_3d_visualization(vA, vB):
 
     fig = go.Figure()
 
-    fig.add_trace(
-        sphere_trace(
-            initial_a,
-            "#20a4ff",
-            "Body A"
-        )
-    )
+    phi = np.linspace(0, 2*np.pi, 50)
+    theta = np.linspace(0, np.pi, 40)
 
-    fig.add_trace(
-        sphere_trace(
-            initial_b,
-            "#ff963d",
-            "Body B"
-        )
-    )
+    x = np.outer(np.cos(phi), np.sin(theta))
+    y = np.outer(np.sin(phi), np.sin(theta))
+    z = np.outer(np.ones_like(phi), np.cos(theta))
 
-    fig.add_trace(
-        arrow(
-            initial_a,
-            v1,
-            "#20a4ff",
-            "Velocity A"
-        )
-    )
+    centers = [-1.5, 1.5]
 
-    fig.add_trace(
-        arrow(
-            initial_b,
-            v2,
-            "#ff963d",
-            "Velocity B"
-        )
-    )
+    colors = ["#00bfff", "#ff8c42"]
 
-    # --------------------------------------------------
-    # ANIMATION FRAMES
-    # --------------------------------------------------
+    velocities = [vA, vB]
 
-    plot_frames = []
+    for i in range(2):
 
-    for i, (pa, pb) in enumerate(frames):
+        X = x + centers[i]
+        Y = y
+        Z = z
 
-        current_v1 = (
-            v1 if time_values[i] <= 0
-            else v1_final
-        )
+        fig.add_trace(go.Surface(
+            x=X,
+            y=Y,
+            z=Z,
+            colorscale=[
+                [0, colors[i]],
+                [1, colors[i]]
+            ],
+            showscale=False,
+            opacity=0.95,
+            name=f"Body {'A' if i == 0 else 'B'}",
+            hoverinfo="name"
+        ))
 
-        current_v2 = (
-            v2 if time_values[i] <= 0
-            else v2_final
-        )
+        velocity = np.array(velocities[i], dtype=float)
 
-        plot_frames.append(
-            go.Frame(
-                name=str(i),
+        if velocity.size == 1:
+            vx, vy = float(velocity[0]), 0.0
+        else:
+            vx, vy = float(velocity[0]), float(velocity[1])
 
-                data=[
-                    sphere_trace(
-                        pa,
-                        "#20a4ff",
-                        "Body A"
-                    ),
-
-                    sphere_trace(
-                        pb,
-                        "#ff963d",
-                        "Body B"
-                    ),
-
-                    arrow(
-                        pa,
-                        current_v1,
-                        "#20a4ff",
-                        "Velocity A"
-                    ),
-
-                    arrow(
-                        pb,
-                        current_v2,
-                        "#ff963d",
-                        "Velocity B"
-                    )
-                ]
-            )
-        )
-
-    fig.frames = plot_frames
-
-    # --------------------------------------------------
-    # FIGURE LAYOUT
-    # --------------------------------------------------
+        fig.add_trace(go.Cone(
+            x=[centers[i]],
+            y=[0],
+            z=[0],
+            u=[vx],
+            v=[vy],
+            w=[0],
+            sizemode="absolute",
+            sizeref=2,
+            anchor="tail",
+            colorscale=[
+                [0, colors[i]],
+                [1, colors[i]]
+            ],
+            showscale=False,
+            name=f"Velocity {'A' if i == 0 else 'B'}"
+        ))
 
     fig.update_layout(
-
-        height=600,
-
-        paper_bgcolor="#0d1929",
-        plot_bgcolor="#0d1929",
-
-        font=dict(
-            color="#dceaff"
-        ),
-
+        title="3D Collision Visualisation",
+        height=550,
         scene=dict(
-
-            bgcolor="#0d1929",
-
-            xaxis=dict(
-                title="X (m)",
-                range=x_range,
-                backgroundcolor="#0d1929",
-                gridcolor="#263b55",
-                zerolinecolor="#526780"
-            ),
-
-            yaxis=dict(
-                title="Y (m)",
-                range=y_range,
-                backgroundcolor="#0d1929",
-                gridcolor="#263b55",
-                zerolinecolor="#526780"
-            ),
-
-            zaxis=dict(
-                title="Z (m)",
-                range=z_range,
-                backgroundcolor="#0d1929",
-                gridcolor="#263b55",
-                zerolinecolor="#526780"
-            ),
-
-            aspectmode="manual",
-
-            aspectratio=dict(
-                x=1,
-                y=1,
-                z=1
-            ),
-
-            camera=dict(
-                eye=dict(
-                    x=1.6,
-                    y=1.6,
-                    z=1.3
-                ),
-
-                up=dict(
-                    x=0,
-                    y=0,
-                    z=1
-                ),
-
-                projection=dict(
-                    type="orthographic"
-                )
-            )
+            xaxis=dict(range=[-3.5, 3.5], title="X"),
+            yaxis=dict(range=[-2, 2], title="Y"),
+            zaxis=dict(range=[-2, 2], title="Z"),
+            aspectmode="cube",
+            bgcolor="#111923"
         ),
-
-        margin=dict(
-            l=0,
-            r=0,
-            t=20,
-            b=0
-        ),
-
-        updatemenus=[
-            dict(
-                type="buttons",
-                showactive=False,
-                x=0.05,
-                y=1.08,
-
-                buttons=[
-
-                    dict(
-                        label="▶ Play",
-                        method="animate",
-
-                        args=[
-                            None,
-                            {
-                                "frame": {
-                                    "duration": 40,
-                                    "redraw": True
-                                },
-
-                                "transition": {
-                                    "duration": 0
-                                },
-
-                                "fromcurrent": True,
-                                "mode": "immediate"
-                            }
-                        ]
-                    ),
-
-                    dict(
-                        label="⏸ Pause",
-                        method="animate",
-
-                        args=[
-                            [None],
-                            {
-                                "frame": {
-                                    "duration": 0,
-                                    "redraw": False
-                                },
-
-                                "mode": "immediate"
-                            }
-                        ]
-                    )
-                ]
-            )
-        ],
-
-        sliders=[
-            dict(
-                active=0,
-
-                steps=[
-                    dict(
-                        method="animate",
-
-                        args=[
-                            [str(i)],
-                            {
-                                "mode": "immediate",
-
-                                "frame": {
-                                    "duration": 0,
-                                    "redraw": True
-                                },
-
-                                "transition": {
-                                    "duration": 0
-                                }
-                            }
-                        ],
-
-                        label=f"{time_values[i]:.2f}"
-                    )
-
-                    for i in range(len(time_values))
-                ],
-
-                x=0.1,
-                y=0,
-                len=0.85
-            )
-        ]
+        paper_bgcolor="#0e1117",
+        font=dict(color="white"),
+        margin=dict(l=0, r=0, t=50, b=0)
     )
 
-    st.plotly_chart(
-        fig,
-        use_container_width=True,
+    return fig
 
-        config={
-            "displayModeBar": True,
-            "responsive": True
-        }
-    )
 
-    st.caption(
-        "Blue = Body A | Orange = Body B | "
-        "Use Play, Pause or the timeline to observe collision."
-    )
+# --------------------------------------------------
+# RUN SIMULATION
+# --------------------------------------------------
 
-# ==================================================
-# CALCULATIONS
-# ==================================================
+st.divider()
 
-with tab2:
+if st.button(
+    "🚀 RUN IMPACT SIMULATION",
+    type="primary",
+    use_container_width=True
+):
+
+    try:
+
+        result = run_simulation()
+
+        st.session_state["impact_result"] = result
+        st.session_state["impact_scenario"] = scenario
+
+    except Exception as error:
+
+        st.error(f"Simulation error: {error}")
+
+
+# --------------------------------------------------
+# RESULTS
+# --------------------------------------------------
+
+if "impact_result" in st.session_state:
+
+    result = st.session_state["impact_result"]
+
+    st.header("📊 Simulation Results")
+
+    st.success("Simulation completed!")
+
+    # Extract velocity information
+
+    if "final_velocity_A" in result:
+        vA = result["final_velocity_A"]
+    elif "final_velocity" in result:
+        vA = result["final_velocity"]
+    elif "final_velocities" in result:
+        vA = result["final_velocities"][0]
+    else:
+        vA = 0.0
+
+    if "final_velocity_B" in result:
+        vB = result["final_velocity_B"]
+    elif "final_velocities" in result:
+        vB = result["final_velocities"][1]
+    else:
+        vB = 0.0
+
+    if isinstance(vA, np.ndarray):
+        vA = vA.tolist()
+
+    if isinstance(vB, np.ndarray):
+        vB = vB.tolist()
+
+    # Display final velocities
+
+    c1, c2 = st.columns(2)
+
+    with c1:
+        st.metric(
+            "Final velocity of A",
+            str(np.round(vA, 3))
+        )
+
+    with c2:
+        st.metric(
+            "Final velocity of B",
+            str(np.round(vB, 3))
+        )
+
+    # Display important numerical results
 
     st.subheader("Engineering Calculations")
 
-    c1, c2, c3 = st.columns(3)
+    numeric_data = {}
 
-    c1.metric(
-        "Impulse Magnitude",
-        f"{J:.3f} N·s"
-    )
+    for key, value in result.items():
 
-    c2.metric(
-        "Energy Loss",
-        f"{energy_loss:.3f} J"
-    )
+        if isinstance(value, (int, float, np.integer, np.floating)):
+            numeric_data[key.replace("_", " ").title()] = round(
+                float(value), 5
+            )
 
-    c3.metric(
-        "Restitution",
-        f"{e:.2f}"
-    )
+    if numeric_data:
 
-    results = pd.DataFrame({
+        results_df = pd.DataFrame(
+            list(numeric_data.items()),
+            columns=["Parameter", "Value"]
+        )
 
-        "Parameter": [
-            "Initial velocity A (X)",
-            "Initial velocity A (Y)",
-            "Initial velocity B (X)",
-            "Initial velocity B (Y)",
-            "Final velocity A (X)",
-            "Final velocity A (Y)",
-            "Final velocity B (X)",
-            "Final velocity B (Y)"
-        ],
+        st.dataframe(
+            results_df,
+            use_container_width=True,
+            hide_index=True
+        )
 
-        "Value": [
-            v1[0],
-            v1[1],
-            v2[0],
-            v2[1],
-            v1_final[0],
-            v1_final[1],
-            v2_final[0],
-            v2_final[1]
-        ]
-    })
+    # 3D visualisation
 
-    st.dataframe(
-        results,
+    st.subheader("🌐 3D Impact Model")
+
+    st.plotly_chart(
+        create_3d_visualization(vA, vB),
         use_container_width=True
     )
 
-    st.subheader("Momentum Conservation")
+    # Energy analysis
 
-    st.write(
-        f"Momentum before impact: "
-        f"({momentum_before[0]:.3f}, "
-        f"{momentum_before[1]:.3f}) kg·m/s"
-    )
+    if (
+        "energy_before" in result
+        and "energy_after" in result
+    ):
 
-    st.write(
-        f"Momentum after impact: "
-        f"({momentum_after[0]:.3f}, "
-        f"{momentum_after[1]:.3f}) kg·m/s"
-    )
+        st.subheader("⚡ Kinetic Energy Analysis")
 
-    st.write(
-        f"Impulse on Body A: "
-        f"({-J*n[0]:.3f}, {-J*n[1]:.3f}) N·s"
-    )
+        energy_df = pd.DataFrame({
+            "Stage": ["Before Impact", "After Impact"],
+            "Kinetic Energy": [
+                result["energy_before"],
+                result["energy_after"]
+            ]
+        })
 
-    st.write(
-        f"Impulse on Body B: "
-        f"({J*n[0]:.3f}, {J*n[1]:.3f}) N·s"
-    )
+        fig = go.Figure()
 
-    if relative_normal < 0:
+        fig.add_trace(go.Bar(
+            x=energy_df["Stage"],
+            y=energy_df["Kinetic Energy"],
+            text=energy_df["Kinetic Energy"].round(3),
+            textposition="outside"
+        ))
 
-        st.success(
-            "Bodies are approaching along the contact normal."
+        fig.update_layout(
+            title="Kinetic Energy Comparison",
+            xaxis_title="Impact Stage",
+            yaxis_title="Kinetic Energy (J)",
+            template="plotly_dark"
         )
 
-    else:
-
-        st.warning(
-            "Bodies are not approaching along the contact "
-            "normal. No collision impulse is applied."
+        st.plotly_chart(
+            fig,
+            use_container_width=True
         )
 
-# ==================================================
-# GRAPHS
-# ==================================================
+    # Restitution information
+
+    st.subheader("📘 Impact Theory")
+
+    restitution_value = e
+
+    if scenario.startswith("5."):
+        restitution_value = 1.0
+    elif scenario.startswith("6."):
+        restitution_value = 0.5
+    elif scenario.startswith("7."):
+        restitution_value = 0.0
+
+    properties = restitution_properties(
+        restitution_value
+    )
+
+    st.write("**Impact classification:**", properties["impact_type"])
+
+    st.write("**Description:**", properties["description"])
+
+    st.write(
+        "**Coefficient of restitution:**",
+        restitution_value
+    )
+
+    st.info(
+        "Coefficient of restitution is the ratio of "
+        "relative velocity of separation to relative "
+        "velocity of approach along the line of impact."
+    )
+
+
+# --------------------------------------------------
+# THEORY TAB
+# --------------------------------------------------
+
+st.divider()
+
+tab1, tab2, tab3 = st.tabs([
+    "📚 Theory",
+    "🧮 Equations",
+    "🏭 Applications"
+])
+
+with tab1:
+
+    st.header("Theory of Impact")
+
+    st.write("""
+    Impact is a collision between two bodies occurring
+    over a very short interval of time.
+
+    During impact, large impulsive forces act between
+    the bodies and produce sudden changes in velocity.
+    """)
+
+    st.subheader("Types of Impact")
+
+    st.write("""
+    - Direct central impact
+    - Oblique central impact
+    - Direct eccentric impact
+    - Oblique eccentric impact
+    - Perfectly elastic impact
+    - Partially elastic impact
+    - Perfectly inelastic impact
+    - Fixed wall impact
+    - Moving wall impact
+    - Ball-ground impact
+    - Multiple-body impact
+    - Frictional impact
+    """)
+
+with tab2:
+
+    st.header("Important Equations")
+
+    st.latex(
+        r"e = \frac{\text{Relative velocity of separation}}"
+        r"{\text{Relative velocity of approach}}"
+    )
+
+    st.latex(
+        r"m_1u_1+m_2u_2=m_1v_1+m_2v_2"
+    )
+
+    st.latex(
+        r"J=m(v-u)"
+    )
+
+    st.latex(
+        r"KE=\frac{1}{2}mv^2"
+    )
+
+    st.latex(
+        r"I=\frac{1}{2}mr^2"
+    )
 
 with tab3:
 
-    st.subheader("Velocity Comparison")
+    st.header("Real-World Applications")
 
-    graph_data = pd.DataFrame({
+    applications = {
+        "Vehicle collisions":
+            "Understanding impact forces and vehicle safety.",
 
-        "Body": [
-            "A Initial",
-            "A Final",
-            "B Initial",
-            "B Final"
-        ],
+        "Sports":
+            "Ball-bat, ball-racket and ball-ground collisions.",
 
-        "X Velocity": [
-            v1[0],
-            v1_final[0],
-            v2[0],
-            v2_final[0]
-        ],
+        "Railway engineering":
+            "Buffer and coupling impacts between railway vehicles.",
 
-        "Y Velocity": [
-            v1[1],
-            v1_final[1],
-            v2[1],
-            v2_final[1]
-        ]
-    })
+        "Manufacturing":
+            "Hammering, forging and impact machinery.",
 
-    st.bar_chart(
-        graph_data.set_index("Body")
-    )
+        "Material testing":
+            "Determining impact resistance and toughness.",
 
-    st.subheader("Kinetic Energy")
+        "Mechanical design":
+            "Designing shock absorbers and protective systems."
+    }
 
-    energy_data = pd.DataFrame({
+    for name, description in applications.items():
 
-        "Stage": [
-            "Before Impact",
-            "After Impact"
-        ],
+        with st.expander(name):
+            st.write(description)
 
-        "Energy (J)": [
-            energy_before,
-            energy_after
-        ]
-    })
 
-    st.bar_chart(
-        energy_data.set_index("Stage")
-    )
-
-# ==================================================
-# THEORY
-# ==================================================
-
-with tab4:
-
-    st.subheader("Theory of Impact")
-
-    st.markdown(r"""
-    ### 1. Conservation of Linear Momentum
-
-    For an isolated two-body collision:
-
-    \[
-    m_1u_1+m_2u_2=m_1v_1+m_2v_2
-    \]
-
-    ### 2. Newton's Law of Restitution
-
-    Along the line of impact:
-
-    \[
-    e=\frac{\text{Relative velocity of separation}}
-    {\text{Relative velocity of approach}}
-    \]
-
-    ### 3. Impulse-Momentum Principle
-
-    \[
-    J=m(v-u)
-    \]
-
-    ### 4. Coefficient of Restitution
-
-    - e = 1: Perfectly elastic impact
-    - e = 0: Perfectly plastic impact
-    - 0 < e < 1: Partially elastic impact
-
-    ### 5. Oblique Impact
-
-    For smooth spherical bodies, the impulse acts
-    along the common normal at contact.
-
-    The tangential velocity components remain unchanged.
-
-    ### Assumptions
-
-    - Bodies are smooth spheres.
-    - Collision duration is very short.
-    - External impulse during impact is negligible.
-    - No tangential friction impulse is considered.
-    """)
-
-# ==================================================
+# --------------------------------------------------
 # FOOTER
-# ==================================================
+# --------------------------------------------------
 
-st.markdown("---")
+st.divider()
 
-st.caption(
-    "IMPACTLAB | Engineering Mechanics Virtual Laboratory | "
-    "Interactive Educational Simulation"
-)
+st.markdown("""
+<center>
+
+### IMPACTLAB
+
+Engineering Mechanics Simulation Laboratory
+
+**Learn • Simulate • Analyse • Understand**
+
+</center>
+""", unsafe_allow_html=True)
